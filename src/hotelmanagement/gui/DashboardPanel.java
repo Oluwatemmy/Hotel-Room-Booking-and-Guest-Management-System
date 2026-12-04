@@ -197,26 +197,7 @@ public class DashboardPanel extends JPanel {
                 continue;
             }
 
-            boolean isBookedToday = false;
-
-            for (Booking booking : hotel.getBookings()) {
-
-                // Cancelled bookings do not occupy rooms
-                if (booking.getStatus() == BookingStatus.CANCELLED) {
-                    continue;
-                }
-
-                // Check whether the booking covers today's date
-                if (booking.getRoom().equals(room)
-                        && !today.isBefore(booking.getCheckInDate())
-                        && today.isBefore(booking.getCheckOutDate())) {
-
-                    isBookedToday = true;
-                    break;
-                }
-            }
-
-            if (!isBookedToday) {
+            if (!hotel.isBookedOn(room, today)) {
                 availableRooms++;
             }
         }

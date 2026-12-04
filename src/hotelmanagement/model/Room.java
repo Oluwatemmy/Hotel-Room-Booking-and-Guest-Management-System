@@ -3,6 +3,8 @@ package hotelmanagement.model;
 
 public class Room {
 
+    private static final double MAX_NIGHTLY_RATE = 1_000_000_000;
+
     // Room attributes
     private String roomNumber;
     private String roomType;
@@ -20,8 +22,20 @@ public class Room {
             throw new IllegalArgumentException("Room type cannot be empty.");
         }
 
-        if (nightlyRate <= 0) {
-            throw new IllegalArgumentException("Nightly rate must be greater than zero.");
+        // Letters, digits and hyphens only. This also stops text such as
+        // "<html>...", which Swing would render as HTML in tables
+        if (!roomNumber.matches("[A-Za-z0-9-]+")) {
+            throw new IllegalArgumentException(
+                    "Room number may only contain letters, digits and hyphens."
+            );
+        }
+
+        // Written this way so NaN and Infinity are rejected too
+        if (!(nightlyRate > 0) || nightlyRate > MAX_NIGHTLY_RATE) {
+            throw new IllegalArgumentException(
+                    "Nightly rate must be greater than zero " +
+                            "and at most 1,000,000,000."
+            );
         }
 
         this.roomNumber = roomNumber;
@@ -51,6 +65,22 @@ public class Room {
     public void setStatus(RoomStatus status) {
         if (status == null) {
             throw new IllegalArgumentException("Room status cannot be null.");
+        }
+
+        // Guard invalid state transitions
+        if (this.status == RoomStatus.BOOKED
+                && status == RoomStatus.MAINTENANCE) {
+            throw new IllegalArgumentException(
+                    "An occupied room cannot be put under maintenance. " +
+                            "Check the guest out first."
+            );
+        }
+
+        if (this.status == RoomStatus.MAINTENANCE
+                && status == RoomStatus.BOOKED) {
+            throw new IllegalArgumentException(
+                    "A room under maintenance cannot be occupied."
+            );
         }
 
         this.status = status;

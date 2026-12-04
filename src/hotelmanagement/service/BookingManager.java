@@ -63,7 +63,8 @@ public class BookingManager {
         for (Booking existingBooking : hotel.getBookings()) {
 
             if (existingBooking.getRoom().equals(room)
-                    && existingBooking.getStatus() != BookingStatus.CANCELLED) {
+                    && existingBooking.getStatus() != BookingStatus.CANCELLED
+                    && existingBooking.getStatus() != BookingStatus.COMPLETED) {
 
                 boolean overlaps = DateValidator.doDatesOverlap(
                         checkIn,
@@ -89,8 +90,7 @@ public class BookingManager {
         double totalCost = nights * room.getNightlyRate();
 
         // Generate booking ID
-        String bookingId = "B" +
-                String.format("%03d", hotel.getBookings().size() + 1);
+        String bookingId = hotel.nextBookingId();
 
         // Create and store booking
         Booking booking = new Booking(
@@ -130,6 +130,59 @@ public class BookingManager {
         }
 
         booking.setStatus(BookingStatus.CANCELLED);
+    }
+
+    // Check a guest in: booking CONFIRMED -> CHECKED_IN, room -> BOOKED
+    public void checkIn(Booking booking) {
+
+        if (booking == null || !hotel.getBookings().contains(booking)) {
+            throw new IllegalArgumentException("Booking not found.");
+        }
+
+        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new IllegalArgumentException(
+                    "Only a confirmed booking can be checked in."
+            );
+        }
+
+        LocalDate today = LocalDate.now();
+
+        if (today.isBefore(booking.getCheckInDate())
+                || !today.isBefore(booking.getCheckOutDate())) {
+            throw new IllegalArgumentException(
+                    "Check-in is only possible between the check-in date " +
+                            "and the day before check-out."
+            );
+        }
+
+        Room room = booking.getRoom();
+
+        if (room.getStatus() == RoomStatus.BOOKED) {
+            throw new IllegalArgumentException(
+                    "This room is still occupied by another guest."
+            );
+        }
+
+        // Throws if the room is under maintenance
+        room.setStatus(RoomStatus.BOOKED);
+        booking.setStatus(BookingStatus.CHECKED_IN);
+    }
+
+    // Check a guest out: booking CHECKED_IN -> COMPLETED, room -> AVAILABLE
+    public void checkOut(Booking booking) {
+
+        if (booking == null || !hotel.getBookings().contains(booking)) {
+            throw new IllegalArgumentException("Booking not found.");
+        }
+
+        if (booking.getStatus() != BookingStatus.CHECKED_IN) {
+            throw new IllegalArgumentException(
+                    "Only a checked-in booking can be checked out."
+            );
+        }
+
+        booking.getRoom().setStatus(RoomStatus.AVAILABLE);
+        booking.setStatus(BookingStatus.COMPLETED);
     }
 
     // Retrieve all bookings

@@ -1,144 +1,357 @@
-Hotel Room Booking & Guest Management System
+# Hotel Room Booking & Guest Management System
 
-A Java-based desktop application developed to simplify hotel operations through room management, guest registration, and booking management. The system provides a graphical user interface built with Java Swing and demonstrates object-oriented programming principles.
+A Java desktop application for running the front desk of a small hotel: managing rooms, registering guests, taking bookings, and checking guests in and out. It is built with Java Swing and plain Java collections, with no external libraries.
 
-Features
-
-- Dashboard: Displays an overview of hotel operations, including total rooms, available rooms, registered guests, bookings, and booking values.
-- Room Management: Add and manage hotel rooms, specify room types and nightly rates, and update room availability or maintenance status.
-- Guest Management: Register guests and store their basic information, including names, email addresses, and phone numbers.
-- Booking Management: Create, view, and cancel reservations.
-- Date Validation: Validates check-in and check-out dates and prevents invalid booking periods.
-- Room Availability: Prevents overlapping reservations for the same room.
-- Maintenance Management: Allows rooms to be marked as under maintenance and restored to available status.
-
-Technologies Used
-
-- Programming Language: Java
-- GUI Framework: Java Swing
-- Date and Time API: Java Time API ("java.time")
-- Development Environment: IntelliJ IDEA
-- Data Storage: In-memory storage using Java collections
-
-Prerequisites
-
-Before running the application, ensure you have:
-
-- Java Development Kit (JDK) installed.
-- IntelliJ IDEA or another Java-compatible IDE.
-
-The project was developed using JDK 27.
-
-Installation and Setup
-
-1. Clone the Repository
-
-Open your terminal and run:
-
-git clone https://github.com/Tobi-Martins/Hotel-Room-Booking-and-Guest-Management-System
-
-
-2. Open the Project
-
-1. Launch IntelliJ IDEA.
-2. Select Open.
-3. Navigate to the cloned project folder.
-4. Allow IntelliJ IDEA to load and configure the project.
-
-3. Configure the JDK
-
-Ensure that the project SDK is set to an installed JDK compatible with the project.
-
-In IntelliJ IDEA:
-
-1. Open File → Project Structure.
-2. Select Project.
-3. Choose your installed JDK as the Project SDK.
-4. Apply the changes.
-
-How to Run the Application
-
-1. Navigate to the "src/hotelmanagement/gui" package.
-2. Open "MainFrame.java".
-3. Locate the "main()" method.
-4. Click the green Run icon beside the method, or right-click the file and select Run 'MainFrame.main()'.
-
-The Hotel Management System graphical interface should launch.
-
-Project Structure
-
-HotelManagementSystem/
-│
-└── src/
-    └── hotelmanagement/
-        │
-        ├── model/
-        │   ├── Room.java
-        │   ├── RoomStatus.java
-        │   ├── Guest.java
-        │   ├── Booking.java
-        │   └── BookingStatus.java
-        │
-        ├── service/
-        │   ├── Hotel.java
-        │   └── BookingManager.java
-        │
-        ├── util/
-        │   └── DateValidator.java
-        │
-        └── gui/
-            ├── MainFrame.java
-            ├── DashboardPanel.java
-            ├── RoomPanel.java
-            ├── GuestPanel.java
-            └── BookingPanel.java
-
-Package Description
-
-Package| Responsibility
-"model"| Contains the core entities and status definitions used by the application.
-"service"| Handles hotel data management and booking operations.
-"util"| Contains reusable utility classes for date validation.
-"gui"| Contains the graphical user interface and application screens.
-
-Database and Data Storage
-
-This project currently uses in-memory storage rather than a relational database.
-
-Java collections ("ArrayList") are used to store room, guest, and booking records while the application is running.
-
-Important: No database installation, configuration, or connection is required.
-
-Since the application uses in-memory storage, all records are temporary and will be lost when the application is closed.
-
-Object-Oriented Programming Concepts
-
-The project demonstrates key Object-Oriented Programming concepts, including:
-
-- Encapsulation: Data and related methods are organised within classes.
-- Abstraction: The application separates its data models, business logic, and graphical interface.
-- Enums: Room and booking statuses are represented using enumerated types.
-- Object Composition: Bookings associate guest and room objects.
-- Modularity: The application is divided into packages with distinct responsibilities.
-
-Future Improvements
-
-Potential improvements include:
-
-- Integration with a relational database such as MySQL.
-- User authentication and role-based access.
-- Payment processing.
-- Booking history and reporting.
-- Persistent data storage.
-- Improved room availability management.
-
-Project Information
-
-Project: Hotel Room Booking & Guest Management System
-Group: 13
-Language: Java
-Application Type: Desktop Application
+**Group 13 — academic group project (Object-Oriented Programming in Java)**
 
 ---
 
-Developed as an academic group project to demonstrate Java programming and Object-Oriented Programming concepts.
+## 1. Aim of the Project
+
+The project brief was:
+
+> **Hotel Room Booking & Guest Management System**
+> OOP Focus: Object state management (Available, Booked, Maintenance) and date validation using Java's time API.
+
+Our aim is to show these two ideas working in a real, usable program:
+
+1. **Object state management.** Every room is an object that is always in exactly one state: `AVAILABLE`, `BOOKED`, or `MAINTENANCE`. The program moves a room between these states as things happen in the hotel (a guest checks in, a guest checks out, a room is taken out of service), and the room object itself refuses any change that does not make sense, such as going under maintenance while a guest is staying in it.
+2. **Date validation with Java's time API.** Every booking uses `java.time.LocalDate`. The program rejects dates that are badly typed, in the past, in the wrong order, or that clash with another booking for the same room.
+
+Beyond the brief, we also wanted the program to be something a receptionist could actually use, so it has a graphical interface, a live dashboard, and clear error messages instead of crashes.
+
+### Objectives
+
+- Model the hotel with classes that each have one clear job (`Room`, `Guest`, `Booking`, `Hotel`, `BookingManager`).
+- Represent states with enums instead of loose strings, so an invalid state cannot exist.
+- Keep the rules (the "business logic") out of the screens, so they can be tested without opening the window.
+- Validate all user input and explain what went wrong in plain language.
+
+---
+
+## 2. Features
+
+### Dashboard
+A live overview of the hotel:
+
+- Total Rooms
+- Available Today (rooms not under maintenance, not occupied, and not reserved for today)
+- Registered Guests
+- Total Bookings, Confirmed Bookings, Cancelled Bookings
+- Total Booking Value in Naira (cancelled bookings are not counted)
+
+### Room Management
+- Add a room with a number, a type (Single, Double, Deluxe, Suite) and a nightly rate.
+- Duplicate room numbers are rejected.
+- Room numbers may only contain letters, digits and hyphens.
+- The rate must be a real number greater than zero (and at most 1,000,000,000).
+- Put a room under maintenance, or mark it available again.
+- Delete a room, as long as no active booking depends on it.
+
+### Guest Management
+- Register a guest with a name, email address and phone number.
+- Names may only contain letters, spaces, apostrophes, hyphens and full stops.
+- Email and phone number formats are checked (phone: 7 to 15 digits, with an optional leading `+`).
+- Each guest gets an automatic ID (`G001`, `G002`, ...). IDs are never reused, even after a guest is deleted.
+- Delete a guest, as long as they have no active booking.
+
+### Booking Management
+- Create a booking by choosing a room, a guest, a check-in date and a check-out date.
+- The total cost is calculated automatically: number of nights × nightly rate.
+- Each booking gets an automatic ID (`B001`, `B002`, ...).
+- **Check In** a guest on or after their check-in date.
+- **Check Out** a guest when they leave.
+- **Cancel** a booking that has not been checked in yet.
+- **Delete** a booking record once it is cancelled or completed.
+
+### Sample Data
+The program starts with four rooms (101, 102, 201, 301) and two guests already loaded, so it can be demonstrated immediately.
+
+---
+
+## 3. Object State Management
+
+This is the first focus of the brief.
+
+### Room states
+
+A room's state is stored in the `Room` object as a `RoomStatus` enum value.
+
+```mermaid
+stateDiagram-v2
+    [*] --> AVAILABLE : room added
+    AVAILABLE --> BOOKED : guest checks in
+    BOOKED --> AVAILABLE : guest checks out
+    AVAILABLE --> MAINTENANCE : set maintenance
+    MAINTENANCE --> AVAILABLE : mark available
+```
+
+| From | To | Allowed? | Why |
+|---|---|---|---|
+| AVAILABLE | BOOKED | Yes | A guest checks in |
+| BOOKED | AVAILABLE | Yes | The guest checks out |
+| AVAILABLE | MAINTENANCE | Yes | The room is taken out of service |
+| MAINTENANCE | AVAILABLE | Yes | The room is back in service |
+| BOOKED | MAINTENANCE | **No** | A guest is staying in the room |
+| MAINTENANCE | BOOKED | **No** | Nobody can stay in a room that is out of service |
+
+The two forbidden changes are blocked inside `Room.setStatus()` itself, so no other part of the program can put a room into an impossible state.
+
+The state also changes how the rest of the program behaves:
+
+- A room under `MAINTENANCE` cannot be booked or checked into.
+- A `BOOKED` room cannot be deleted, put under maintenance, or manually marked available; the guest must be checked out first.
+
+> **Note:** on the Rooms screen, a room is also *shown* as `BOOKED` when a confirmed booking covers today's date, even before the guest has checked in. This is so the receptionist can see that the room is reserved. The room object's own state only becomes `BOOKED` at check-in.
+
+### Booking states
+
+A booking has its own lifecycle, stored as a `BookingStatus` enum value.
+
+```mermaid
+stateDiagram-v2
+    [*] --> CONFIRMED : booking created
+    CONFIRMED --> CHECKED_IN : check in
+    CONFIRMED --> CANCELLED : cancel
+    CHECKED_IN --> COMPLETED : check out
+    CANCELLED --> [*]
+    COMPLETED --> [*]
+```
+
+- Only a `CONFIRMED` booking can be checked in or cancelled.
+- Only a `CHECKED_IN` booking can be checked out.
+- `CANCELLED` and `COMPLETED` are final. A finished booking cannot be reopened; a new stay needs a new booking.
+- `CANCELLED` and `COMPLETED` bookings no longer hold the room, so the room can be booked again for those dates.
+
+---
+
+## 4. Date Validation with the Java Time API
+
+This is the second focus of the brief. All dates use classes from the `java.time` package.
+
+| Rule | How it is done |
+|---|---|
+| Dates must be typed as `YYYY-MM-DD` | `LocalDate.parse()`; a `DateTimeParseException` is caught and explained to the user |
+| Check-in cannot be in the past | `checkIn.isBefore(LocalDate.now())` |
+| Check-out must be after check-in | `checkOut.isAfter(checkIn)` |
+| A room cannot be double-booked | Two stays overlap when `start1.isBefore(end2) && start2.isBefore(end1)` |
+| Number of nights | `ChronoUnit.DAYS.between(checkIn, checkOut)` |
+| Check-in only during the stay | Today must be on or after the check-in date and before the check-out date |
+
+**Back-to-back bookings are allowed.** If one guest checks out on 10 December, another guest can check in on 10 December, because the check-out day is not counted as a night.
+
+The validation rules live in `DateValidator` (in the `util` package) and are used by `BookingManager`.
+
+---
+
+## 5. Object-Oriented Programming Concepts Used
+
+| Concept | Where it appears |
+|---|---|
+| **Classes and objects** | `Room`, `Guest` and `Booking` model real things in the hotel |
+| **Encapsulation** | Fields are `private` and reached through methods; `Room.setStatus()` protects the room's state from invalid changes; `Hotel` hands out read-only lists, so records can only be added or removed through its own methods |
+| **Enums** | `RoomStatus` and `BookingStatus` limit a state to a fixed list of valid values |
+| **Composition** | A `Booking` *has a* `Room` and *has a* `Guest`; a `Hotel` *has* lists of rooms, guests and bookings |
+| **Abstraction / separation of concerns** | Data (`model`), rules (`service`, `util`) and screens (`gui`) are kept in separate packages |
+| **Inheritance** | Each screen extends Swing's `JPanel`; the main window extends `JFrame` |
+| **Constructors with validation** | `Room` and `Booking` refuse to be created with invalid data |
+| **Exception handling** | Rules throw `IllegalArgumentException` with a clear message; the screens catch it and show it in a dialog |
+
+---
+
+## 6. Project Structure
+
+```
+Hotel-Room-Booking-and-Guest-Management-System/
+└── src/
+    └── hotelmanagement/
+        ├── Main.java                 Starts the application
+        ├── SelfCheck.java            Automatic test of the rules (no window)
+        │
+        ├── model/                    The data
+        │   ├── Room.java             A room and its state
+        │   ├── RoomStatus.java       AVAILABLE, BOOKED, MAINTENANCE
+        │   ├── Guest.java            A registered guest
+        │   ├── Booking.java          A stay: room + guest + dates + cost
+        │   └── BookingStatus.java    CONFIRMED, CHECKED_IN, COMPLETED, CANCELLED
+        │
+        ├── service/                  The rules
+        │   ├── Hotel.java            Holds all rooms, guests and bookings
+        │   └── BookingManager.java   Create, cancel, check in, check out
+        │
+        ├── util/
+        │   └── DateValidator.java    Date rules and overlap check
+        │
+        └── gui/                      The screens
+            ├── MainFrame.java        Main window and sidebar navigation
+            ├── DashboardPanel.java   Statistics overview
+            ├── RoomPanel.java        Room management screen
+            ├── GuestPanel.java       Guest management screen
+            └── BookingPanel.java     Booking management screen
+```
+
+### How the parts work together
+
+1. `MainFrame` creates **one** `Hotel` object and gives it to every screen, so all screens see the same data.
+2. When the user clicks a button, the screen reads the form and calls a method on `Hotel` or `BookingManager`.
+3. That method checks the rules. If a rule is broken it throws an exception with a message.
+4. The screen either refreshes its table or shows the message in a dialog.
+
+---
+
+## 7. Technologies Used
+
+| | |
+|---|---|
+| Language | Java (JDK 11 or newer; built and tested with JDK 21) |
+| User interface | Java Swing |
+| Dates | Java Time API (`java.time`) |
+| Data storage | In memory, using `ArrayList` |
+| External libraries | None |
+
+---
+
+## 8. How to Run
+
+### Requirement
+
+A Java Development Kit (JDK), version 11 or newer. Check with:
+
+```
+java -version
+```
+
+If it is not installed, on Windows you can install one with:
+
+```
+winget install EclipseAdoptium.Temurin.21.JDK
+```
+
+Then close and reopen the terminal.
+
+### Get the code
+
+```
+git clone https://github.com/Tobi-Martins/Hotel-Room-Booking-and-Guest-Management-System
+cd Hotel-Room-Booking-and-Guest-Management-System
+```
+
+### Option A: Command line (Windows PowerShell)
+
+Compile:
+
+```powershell
+javac -encoding UTF-8 -d out (Get-ChildItem src -Recurse -Filter *.java).FullName
+```
+
+Run:
+
+```powershell
+java -cp out hotelmanagement.Main
+```
+
+On macOS or Linux, compile with:
+
+```bash
+javac -encoding UTF-8 -d out $(find src -name "*.java")
+```
+
+### Option B: IntelliJ IDEA
+
+1. Choose **Open** and select the project folder.
+2. Go to **File → Project Structure → Project** and choose an installed JDK as the SDK.
+3. Open `src/hotelmanagement/Main.java` and click the green **Run** icon next to `main`.
+
+---
+
+## 9. How to Test
+
+### Automatic check
+
+`SelfCheck` runs the important rules without opening the window: cost calculation, overlapping dates, past dates, invalid rates, the check-in and check-out lifecycle, forbidden state changes, and deletion rules.
+
+```
+java -cp out hotelmanagement.SelfCheck
+```
+
+Expected output:
+
+```
+All checks passed.
+```
+
+### Manual walkthrough
+
+Now start the application:
+
+```
+java -cp out hotelmanagement.Main
+```
+
+Then follow the steps below in the window. Use today's date wherever the table says *today*.
+
+| # | Action | Expected result |
+|---|---|---|
+| 1 | Start the app | Dashboard shows 4 rooms, 4 available, 2 guests, 0 bookings |
+| 2 | Rooms: add room `101` again | "This room number already exists." |
+| 3 | Rooms: add a room with rate `NaN` or `-5` | Rejected: rate must be greater than zero |
+| 4 | Guests: register with email `abc` | "Please enter a valid email address." |
+| 5 | Bookings: book room 101 from *today* for 2 nights | Booking `B001` created, cost ₦30,000.00 |
+| 6 | Bookings: book room 101 again for overlapping dates | "This room is already booked for the selected dates." |
+| 7 | Bookings: use a check-in date in the past | Invalid dates error |
+| 8 | Bookings: type a date as `04/12/2026` | "Invalid date format. Use YYYY-MM-DD." |
+| 9 | Select `B001`, click **Check Out** | "Only a checked-in booking can be checked out." |
+| 10 | Select `B001`, click **Check In** | Booking becomes `CHECKED_IN`; room 101 is `BOOKED` |
+| 11 | Rooms: select 101, click **Set Maintenance** | "Room 101 is occupied. Check the guest out first." |
+| 12 | Bookings: try to cancel `B001` | "This booking can no longer be cancelled." |
+| 13 | Select `B001`, click **Check Out** | Booking becomes `COMPLETED`; room 101 is `AVAILABLE` |
+| 14 | Rooms: set room 102 to maintenance, then try to book it | "This room is currently under maintenance." |
+| 15 | Book a room, then try to delete that room | Error naming the active booking |
+| 16 | Cancel that booking, then delete the booking and the room | Both are removed |
+
+Steps 9 to 13 are the clearest demonstration of state management: one room moves from Available to Booked and back, and every invalid move is refused.
+
+---
+
+## 10. Data Storage
+
+The program keeps all data in memory using `ArrayList` collections inside the `Hotel` class.
+
+- No database needs to be installed or configured.
+- **All records are lost when the program is closed.** Each run starts again from the sample data.
+
+---
+
+## 11. Known Limitations
+
+- Data is not saved between runs.
+- Rooms and guests can be added and deleted, but not edited.
+- Dates are typed as text rather than picked from a calendar.
+- A room under maintenance cannot be booked even for a future date.
+- A room that is reserved but not yet checked into can still be put under maintenance; the guest then cannot check in until the room is marked available again.
+- Money is stored as `double`, which is fine for whole Naira amounts but is not what a real payment system would use.
+- The same guest can be registered more than once.
+- There is no login, so anyone who opens the program can use every feature.
+
+## 12. Future Improvements
+
+- Save data to a file or a database such as MySQL.
+- Edit room and guest details.
+- A calendar date picker.
+- Maintenance with a start and end date.
+- Search and filter in the tables.
+- User accounts with roles (receptionist, manager).
+- Payments, receipts and reports.
+
+---
+
+## Project Information
+
+| | |
+|---|---|
+| Project | Hotel Room Booking & Guest Management System |
+| Group | 13 |
+| Language | Java |
+| Application type | Desktop application (Java Swing) |
+
+Developed as an academic group project to demonstrate object-oriented programming in Java.
