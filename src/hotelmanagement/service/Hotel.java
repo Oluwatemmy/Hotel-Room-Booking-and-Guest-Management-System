@@ -9,6 +9,7 @@ import hotelmanagement.model.BookingStatus;
 import java.time.LocalDate;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class Hotel {
@@ -28,20 +29,23 @@ public class Hotel {
     // Add a guest
     public void addGuest(Guest guest) {
         guests.add(guest);
+        guestCounter++;
     }
 
     // Add a booking
     public void addBooking(Booking booking) {
         bookings.add(booking);
+        bookingCounter++;
     }
 
-    // IDs come from counters so they are never reused after a deletion
+    // The ID the next guest/booking should use. The counters only move
+    // forward (when one is added), so an ID is never reused after a deletion
     public String nextGuestId() {
-        return String.format("G%03d", ++guestCounter);
+        return String.format("G%03d", guestCounter + 1);
     }
 
     public String nextBookingId() {
-        return String.format("B%03d", ++bookingCounter);
+        return String.format("B%03d", bookingCounter + 1);
     }
 
     // Remove a room, unless a guest still has an active booking for it
@@ -102,18 +106,18 @@ public class Hotel {
         return false;
     }
 
-    // Retrieve all rooms
+    // Retrieve all rooms (read-only: changes must go through this class)
     public List<Room> getRooms() {
-        return rooms;
+        return Collections.unmodifiableList(rooms);
     }
 
     // Retrieve all guests
     public List<Guest> getGuests() {
-        return guests;
+        return Collections.unmodifiableList(guests);
     }
 
     // Retrieve all bookings
     public List<Booking> getBookings() {
-        return bookings;
+        return Collections.unmodifiableList(bookings);
     }
 }

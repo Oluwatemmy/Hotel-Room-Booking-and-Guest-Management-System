@@ -49,6 +49,10 @@ public class SelfCheck {
         rejects(() -> new Room("102", "Single", Double.POSITIVE_INFINITY),
                 "infinite rate");
         rejects(() -> new Room("102", "Single", 0), "zero rate");
+        rejects(() -> new Room("102", "Single", 2e9), "rate above the limit");
+        rejects(() -> new Room("<html>x", "Single", 100), "HTML room number");
+        rejects(() -> new Guest("G9", "<html>x", "a@b.c", "08012345678"),
+                "HTML guest name");
 
         // Back-to-back booking is allowed; cancelling frees the room
         manager.createBooking(

@@ -43,12 +43,14 @@ A live overview of the hotel:
 ### Room Management
 - Add a room with a number, a type (Single, Double, Deluxe, Suite) and a nightly rate.
 - Duplicate room numbers are rejected.
-- The rate must be a real number greater than zero.
+- Room numbers may only contain letters, digits and hyphens.
+- The rate must be a real number greater than zero (and at most 1,000,000,000).
 - Put a room under maintenance, or mark it available again.
 - Delete a room, as long as no active booking depends on it.
 
 ### Guest Management
 - Register a guest with a name, email address and phone number.
+- Names may only contain letters, spaces, apostrophes, hyphens and full stops.
 - Email and phone number formats are checked (phone: 7 to 15 digits, with an optional leading `+`).
 - Each guest gets an automatic ID (`G001`, `G002`, ...). IDs are never reused, even after a guest is deleted.
 - Delete a guest, as long as they have no active booking.
@@ -147,7 +149,7 @@ The validation rules live in `DateValidator` (in the `util` package) and are use
 | Concept | Where it appears |
 |---|---|
 | **Classes and objects** | `Room`, `Guest` and `Booking` model real things in the hotel |
-| **Encapsulation** | Fields are `private` and reached through methods; `Room.setStatus()` protects the room's state from invalid changes |
+| **Encapsulation** | Fields are `private` and reached through methods; `Room.setStatus()` protects the room's state from invalid changes; `Hotel` hands out read-only lists, so records can only be added or removed through its own methods |
 | **Enums** | `RoomStatus` and `BookingStatus` limit a state to a fixed list of valid values |
 | **Composition** | A `Booking` *has a* `Room` and *has a* `Guest`; a `Hotel` *has* lists of rooms, guests and bookings |
 | **Abstraction / separation of concerns** | Data (`model`), rules (`service`, `util`) and screens (`gui`) are kept in separate packages |
@@ -326,6 +328,8 @@ The program keeps all data in memory using `ArrayList` collections inside the `H
 - Rooms and guests can be added and deleted, but not edited.
 - Dates are typed as text rather than picked from a calendar.
 - A room under maintenance cannot be booked even for a future date.
+- A room that is reserved but not yet checked into can still be put under maintenance; the guest then cannot check in until the room is marked available again.
+- Money is stored as `double`, which is fine for whole Naira amounts but is not what a real payment system would use.
 - The same guest can be registered more than once.
 - There is no login, so anyone who opens the program can use every feature.
 
