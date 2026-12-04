@@ -102,6 +102,79 @@ public class GuestPanel extends JPanel {
 
         add(topPanel, BorderLayout.NORTH);
         add(scrollPane, BorderLayout.CENTER);
+
+        JButton deleteButton = new JButton("Delete Selected Guest");
+
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        buttonPanel.setOpaque(false);
+        buttonPanel.add(deleteButton);
+
+        add(buttonPanel, BorderLayout.SOUTH);
+
+        deleteButton.addActionListener(e -> deleteSelectedGuest(guestTable));
+
+        refreshTable();
+    }
+
+    // Reload the table from the shared Hotel object
+    private void refreshTable() {
+
+        tableModel.setRowCount(0);
+
+        for (Guest guest : hotel.getGuests()) {
+            tableModel.addRow(new Object[]{
+                    guest.getGuestId(),
+                    guest.getName(),
+                    guest.getEmail(),
+                    guest.getPhone()
+            });
+        }
+    }
+
+    // Delete the selected guest
+    private void deleteSelectedGuest(JTable guestTable) {
+
+        int selectedRow = guestTable.getSelectedRow();
+
+        if (selectedRow == -1) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please select a guest from the table first."
+            );
+
+            return;
+        }
+
+        Guest guest = hotel.getGuests().get(
+                guestTable.convertRowIndexToModel(selectedRow)
+        );
+
+        int answer = JOptionPane.showConfirmDialog(
+                this,
+                "Delete guest " + guest.getName() + "?",
+                "Confirm Delete",
+                JOptionPane.YES_NO_OPTION
+        );
+
+        if (answer != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        try {
+
+            hotel.removeGuest(guest);
+            refreshTable();
+
+        } catch (IllegalArgumentException ex) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    ex.getMessage(),
+                    "Delete Error",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
     }
 
     private void addFormField(
@@ -166,10 +239,9 @@ public class GuestPanel extends JPanel {
         }
 
         // Generate guest ID
-        String guestId = "G" +
-                String.format("%03d", hotel.getGuests().size() + 1);
-
         try {
+
+            String guestId = hotel.nextGuestId();
 
             Guest guest = new Guest(
                     guestId,
@@ -181,13 +253,7 @@ public class GuestPanel extends JPanel {
             // Store guest in shared Hotel object
             hotel.addGuest(guest);
 
-            // Update table
-            tableModel.addRow(new Object[]{
-                    guest.getGuestId(),
-                    guest.getName(),
-                    guest.getEmail(),
-                    guest.getPhone()
-            });
+            refreshTable();
 
             JOptionPane.showMessageDialog(
                     this,

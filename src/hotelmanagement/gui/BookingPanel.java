@@ -12,6 +12,7 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.function.Consumer;
 
 public class BookingPanel extends JPanel {
 
@@ -82,7 +83,7 @@ public class BookingPanel extends JPanel {
                     setText(
                             room.getRoomNumber() + " - " +
                                     room.getRoomType() + " (₦" +
-                                    room.getNightlyRate() + ")"
+                                    String.format("%,.2f", room.getNightlyRate()) + ")"
                     );
                 }
 
@@ -162,7 +163,34 @@ public class BookingPanel extends JPanel {
 
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         buttonPanel.setOpaque(false);
+        JButton checkInButton = new JButton("Check In");
+        JButton checkOutButton = new JButton("Check Out");
+
+        buttonPanel.add(checkInButton);
+        buttonPanel.add(checkOutButton);
         buttonPanel.add(cancelButton);
+
+        JButton deleteButton = new JButton("Delete Selected Booking");
+        buttonPanel.add(deleteButton);
+
+        deleteButton.addActionListener(e -> {
+
+            if (bookingTable.getSelectedRow() != -1
+                    && JOptionPane.showConfirmDialog(
+                            this,
+                            "Delete this booking record?",
+                            "Confirm Delete",
+                            JOptionPane.YES_NO_OPTION
+                    ) != JOptionPane.YES_OPTION) {
+                return;
+            }
+
+            updateSelectedBooking(
+                    bookingTable,
+                    hotel::removeBooking,
+                    "Booking deleted."
+            );
+        });
 
         // Layout
         JPanel topPanel = new JPanel(new BorderLayout());
@@ -178,8 +206,23 @@ public class BookingPanel extends JPanel {
         bookButton.addActionListener(e -> createBooking());
         clearButton.addActionListener(e -> clearFields());
 
-        cancelButton.addActionListener(e ->
-                cancelSelectedBooking(bookingTable));
+        cancelButton.addActionListener(e -> updateSelectedBooking(
+                bookingTable,
+                bookingManager::cancelBooking,
+                "Booking cancelled successfully!"
+        ));
+
+        checkInButton.addActionListener(e -> updateSelectedBooking(
+                bookingTable,
+                bookingManager::checkIn,
+                "Guest checked in. The room is now BOOKED."
+        ));
+
+        checkOutButton.addActionListener(e -> updateSelectedBooking(
+                bookingTable,
+                bookingManager::checkOut,
+                "Guest checked out. The room is now AVAILABLE."
+        ));
 
         refreshData();
     }
@@ -274,7 +317,8 @@ public class BookingPanel extends JPanel {
                     "Booking created successfully!\n" +
                             "Booking ID: " + booking.getBookingId() +
                             "\nNumber of nights: " + booking.getNumberOfNights() +
-                            "\nTotal cost: ₦" + booking.getTotalCost(),
+                            "\nTotal cost: ₦" +
+                            String.format("%,.2f", booking.getTotalCost()),
                     "Booking Successful",
                     JOptionPane.INFORMATION_MESSAGE
             );
@@ -312,13 +356,17 @@ public class BookingPanel extends JPanel {
                 booking.getCheckInDate(),
                 booking.getCheckOutDate(),
                 booking.getNumberOfNights(),
-                booking.getTotalCost(),
+                String.format("%,.2f", booking.getTotalCost()),
                 booking.getStatus()
         });
     }
 
-    // Cancel selected booking
-    private void cancelSelectedBooking(JTable bookingTable) {
+    // Apply an action (cancel, check in, check out) to the selected booking
+    private void updateSelectedBooking(
+            JTable bookingTable,
+            Consumer<Booking> action,
+            String successMessage
+    ) {
 
         int selectedRow = bookingTable.getSelectedRow();
 
@@ -326,7 +374,7 @@ public class BookingPanel extends JPanel {
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Please select a booking to cancel."
+                    "Please select a booking from the table first."
             );
 
             return;
@@ -338,21 +386,23 @@ public class BookingPanel extends JPanel {
 
         try {
 
-            bookingManager.cancelBooking(booking);
+            action.accept(booking);
 
             refreshData();
 
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Booking cancelled successfully!"
-            );
+            // Keep the same booking selected (unless it was just deleted)
+            if (hotel.getBookings().contains(booking)) {
+                bookingTable.setRowSelectionInterval(selectedRow, selectedRow);
+            }
+
+            JOptionPane.showMessageDialog(this, successMessage);
 
         } catch (IllegalArgumentException ex) {
 
             JOptionPane.showMessageDialog(
                     this,
                     ex.getMessage(),
-                    "Cancellation Error",
+                    "Booking Error",
                     JOptionPane.ERROR_MESSAGE
             );
         }

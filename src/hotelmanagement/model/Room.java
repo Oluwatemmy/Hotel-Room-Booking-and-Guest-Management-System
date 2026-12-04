@@ -20,7 +20,8 @@ public class Room {
             throw new IllegalArgumentException("Room type cannot be empty.");
         }
 
-        if (nightlyRate <= 0) {
+        // Also rejects NaN and Infinity, which "<= 0" would let through
+        if (!(nightlyRate > 0) || Double.isInfinite(nightlyRate)) {
             throw new IllegalArgumentException("Nightly rate must be greater than zero.");
         }
 
@@ -51,6 +52,22 @@ public class Room {
     public void setStatus(RoomStatus status) {
         if (status == null) {
             throw new IllegalArgumentException("Room status cannot be null.");
+        }
+
+        // Guard invalid state transitions
+        if (this.status == RoomStatus.BOOKED
+                && status == RoomStatus.MAINTENANCE) {
+            throw new IllegalArgumentException(
+                    "An occupied room cannot be put under maintenance. " +
+                            "Check the guest out first."
+            );
+        }
+
+        if (this.status == RoomStatus.MAINTENANCE
+                && status == RoomStatus.BOOKED) {
+            throw new IllegalArgumentException(
+                    "A room under maintenance cannot be occupied."
+            );
         }
 
         this.status = status;

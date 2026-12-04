@@ -1,5 +1,7 @@
 package hotelmanagement.gui;
 
+import hotelmanagement.model.Guest;
+import hotelmanagement.model.Room;
 import hotelmanagement.service.Hotel;
 
 import javax.swing.*;
@@ -10,7 +12,7 @@ public class MainFrame extends JFrame {
     private JPanel contentPanel;
 
     // One shared hotel object for the entire application
-    private final Hotel hotel = new Hotel();
+    private final Hotel hotel = createDemoHotel();
 
     // Create each panel only once
     private final DashboardPanel dashboardPanel = new DashboardPanel(hotel);
@@ -73,8 +75,10 @@ public class MainFrame extends JFrame {
             showPanel(dashboardPanel);
         });
 
-        roomsButton.addActionListener(e ->
-                showPanel(roomPanel));
+        roomsButton.addActionListener(e -> {
+            roomPanel.refreshRoomTable();
+            showPanel(roomPanel);
+        });
 
         guestsButton.addActionListener(e ->
                 showPanel(guestPanel));
@@ -86,6 +90,28 @@ public class MainFrame extends JFrame {
 
         exitButton.addActionListener(e ->
                 System.exit(0));
+    }
+
+    // Sample data so the app does not start empty
+    private static Hotel createDemoHotel() {
+
+        Hotel hotel = new Hotel();
+
+        hotel.addRoom(new Room("101", "Single", 15000));
+        hotel.addRoom(new Room("102", "Double", 25000));
+        hotel.addRoom(new Room("201", "Deluxe", 40000));
+        hotel.addRoom(new Room("301", "Suite", 75000));
+
+        hotel.addGuest(new Guest(
+                hotel.nextGuestId(),
+                "Ada Okafor", "ada@example.com", "08012345678"
+        ));
+        hotel.addGuest(new Guest(
+                hotel.nextGuestId(),
+                "Tunde Bello", "tunde@example.com", "08087654321"
+        ));
+
+        return hotel;
     }
 
     private void showPanel(JPanel panel) {
