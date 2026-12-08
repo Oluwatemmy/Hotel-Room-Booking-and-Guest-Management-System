@@ -6,19 +6,19 @@ public class Room {
     private static final double MAX_NIGHTLY_RATE = 1_000_000_000;
 
     // Room attributes
-    private String roomNumber;
-    private String roomType;
-    private double nightlyRate;
+    private final String roomNumber;
+    private final RoomType roomType;
+    private final double nightlyRate;
     private RoomStatus status;
 
     // Constructor
-    public Room(String roomNumber, String roomType, double nightlyRate) {
+    public Room(String roomNumber, RoomType roomType, double nightlyRate) {
 
         if (roomNumber == null || roomNumber.isBlank()) {
             throw new IllegalArgumentException("Room number cannot be empty.");
         }
 
-        if (roomType == null || roomType.isBlank()) {
+        if (roomType == null) {
             throw new IllegalArgumentException("Room type cannot be empty.");
         }
 
@@ -49,7 +49,7 @@ public class Room {
         return roomNumber;
     }
 
-    public String getRoomType() {
+    public RoomType getRoomType() {
         return roomType;
     }
 
@@ -61,7 +61,8 @@ public class Room {
         return status;
     }
 
-    // Setter
+    // Setter. Only the forbidden transitions are blocked here; rules that
+    // depend on bookings are enforced by Hotel.setRoomStatus()
     public void setStatus(RoomStatus status) {
         if (status == null) {
             throw new IllegalArgumentException("Room status cannot be null.");

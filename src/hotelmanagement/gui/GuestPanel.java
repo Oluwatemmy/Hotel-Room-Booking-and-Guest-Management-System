@@ -22,25 +22,23 @@ public class GuestPanel extends JPanel {
 
         this.hotel = hotel;
 
-        setLayout(new BorderLayout(20, 20));
-        setBackground(new Color(245, 247, 250));
+        setLayout(new BorderLayout(0, 15));
+        setBackground(Theme.BACKGROUND);
+        setBorder(Theme.pagePadding());
 
         // Page title
         JLabel title = new JLabel("Guest Management");
-        title.setFont(new Font("Arial", Font.BOLD, 28));
-        title.setBorder(
-                BorderFactory.createEmptyBorder(20, 25, 10, 25)
-        );
+        Theme.title(title);
 
         // Guest registration form
         JPanel formPanel = new JPanel(new GridBagLayout());
-        formPanel.setBackground(Color.WHITE);
+        formPanel.setBackground(Theme.SURFACE);
         formPanel.setBorder(
-                BorderFactory.createTitledBorder("Register New Guest")
+                Theme.card("Register New Guest")
         );
 
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(10, 10, 10, 10);
+        gbc.insets = new Insets(6, 10, 6, 10);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
         nameField = new JTextField(15);
@@ -77,17 +75,8 @@ public class GuestPanel extends JPanel {
         };
 
         JTable guestTable = new JTable(tableModel);
-        guestTable.setRowHeight(28);
-        guestTable.setFont(new Font("Arial", Font.PLAIN, 14));
-
-        guestTable.getTableHeader().setFont(
-                new Font("Arial", Font.BOLD, 14)
-        );
-
         JScrollPane scrollPane = new JScrollPane(guestTable);
-        scrollPane.setBorder(
-                BorderFactory.createTitledBorder("Registered Guests")
-        );
+        Theme.table(guestTable, scrollPane, "Registered Guests");
 
         // Button actions
         registerButton.addActionListener(e -> registerGuest());
@@ -105,9 +94,15 @@ public class GuestPanel extends JPanel {
 
         JButton deleteButton = new JButton("Delete Selected Guest");
 
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel buttonPanel = new JPanel(
+                new FlowLayout(FlowLayout.RIGHT, 10, 0)
+        );
         buttonPanel.setOpaque(false);
         buttonPanel.add(deleteButton);
+
+        Theme.primary(registerButton);
+        Theme.secondary(clearButton);
+        Theme.danger(deleteButton);
 
         add(buttonPanel, BorderLayout.SOUTH);
 
@@ -212,33 +207,7 @@ public class GuestPanel extends JPanel {
             return;
         }
 
-        // Validate email
-        if (!email.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$")) {
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Please enter a valid email address.",
-                    "Input Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
-
-            return;
-        }
-
-        // Validate phone number
-        if (!phone.matches("\\+?[0-9]{7,15}")) {
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Please enter a valid phone number.",
-                    "Input Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
-
-            return;
-        }
-
-        // Generate guest ID
+        // The Guest constructor validates the name, email and phone
         try {
 
             String guestId = hotel.nextGuestId();

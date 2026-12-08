@@ -15,15 +15,15 @@ The project brief was:
 
 Our aim is to show these two ideas working in a real, usable program:
 
-1. **Object state management.** Every room is an object that is always in exactly one state: `AVAILABLE`, `BOOKED`, or `MAINTENANCE`. The program moves a room between these states as things happen in the hotel (a guest checks in, a guest checks out, a room is taken out of service), and the room object itself refuses any change that does not make sense, such as going under maintenance while a guest is staying in it.
-2. **Date validation with Java's time API.** Every booking uses `java.time.LocalDate`. The program rejects dates that are badly typed, in the past, in the wrong order, or that clash with another booking for the same room.
+1. **Object state management.** Every room is an object that is always in exactly one state: `AVAILABLE`, `BOOKED`, or `MAINTENANCE`. The program moves a room between these states as things happen in the hotel (a guest checks in, a guest checks out, a room is taken out of service), and the room object itself refuses any change that does not make sense, such as going under maintenance while a guest is staying in it. Bookings have their own states and guard them in the same way.
+2. **Date validation with Java's time API.** Every booking uses `java.time.LocalDate`. The program rejects dates that are badly typed, in the past, in the wrong order, longer than the maximum stay, or that clash with another booking for the same room, and it names the exact problem each time.
 
 Beyond the brief, we also wanted the program to be something a receptionist could actually use, so it has a graphical interface, a live dashboard, and clear error messages instead of crashes.
 
 ### Objectives
 
 - Model the hotel with classes that each have one clear job (`Room`, `Guest`, `Booking`, `Hotel`, `BookingManager`).
-- Represent states with enums instead of loose strings, so an invalid state cannot exist.
+- Represent states and room types with enums instead of loose strings, so an invalid value cannot exist.
 - Keep the rules (the "business logic") out of the screens, so they can be tested without opening the window.
 - Validate all user input and explain what went wrong in plain language.
 
@@ -38,14 +38,15 @@ A live overview of the hotel:
 - Available Today (rooms not under maintenance, not occupied, and not reserved for today)
 - Registered Guests
 - Total Bookings, Confirmed Bookings, Cancelled Bookings
-- Total Booking Value in Naira (cancelled bookings are not counted)
+- Total Booking Value in Naira (cancelled bookings are not counted; a guest who leaves early is counted for the nights actually stayed)
 
 ### Room Management
 - Add a room with a number, a type (Single, Double, Deluxe, Suite) and a nightly rate.
 - Duplicate room numbers are rejected.
 - Room numbers may only contain letters, digits and hyphens.
 - The rate must be a real number greater than zero (and at most 1,000,000,000).
-- Put a room under maintenance, or mark it available again.
+- Put a room under maintenance, or mark it available again. A room with an active booking cannot be put under maintenance.
+- The Status column is colour-coded: green for available, blue for booked, amber for maintenance.
 - Delete a room, as long as no active booking depends on it.
 
 ### Guest Management
@@ -57,12 +58,14 @@ A live overview of the hotel:
 
 ### Booking Management
 - Create a booking by choosing a room, a guest, a check-in date and a check-out date.
-- The total cost is calculated automatically: number of nights × nightly rate.
+- The total cost is calculated automatically by the booking itself: number of nights × nightly rate.
+- A single booking can cover at most 30 nights.
 - Each booking gets an automatic ID (`B001`, `B002`, ...).
 - **Check In** a guest on or after their check-in date.
-- **Check Out** a guest when they leave.
+- **Check Out** a guest when they leave. A guest who leaves early is charged only for the nights stayed (at least one).
 - **Cancel** a booking that has not been checked in yet.
 - **Delete** a booking record once it is cancelled or completed.
+- A booking whose whole stay has passed without a check-in (a no-show) is cancelled automatically, so it stops holding its room and guest.
 
 ### Sample Data
 The program starts with four rooms (101, 102, 201, 301) and two guests already loaded, so it can be demonstrated immediately.
@@ -97,12 +100,15 @@ stateDiagram-v2
 
 The two forbidden changes are blocked inside `Room.setStatus()` itself, so no other part of the program can put a room into an impossible state.
 
+A room does not know about bookings, so the rules that depend on them live one level up, in `Hotel.setRoomStatus()`. The screens always go through that method. It refuses to put a room under maintenance while the room has a confirmed or checked-in booking, because the guest would then have nowhere to check in.
+
 The state also changes how the rest of the program behaves:
 
 - A room under `MAINTENANCE` cannot be booked or checked into.
 - A `BOOKED` room cannot be deleted, put under maintenance, or manually marked available; the guest must be checked out first.
+- A room with an active booking cannot be deleted or put under maintenance; the booking must be cancelled or completed first.
 
-> **Note:** on the Rooms screen, a room is also *shown* as `BOOKED` when a confirmed booking covers today's date, even before the guest has checked in. This is so the receptionist can see that the room is reserved. The room object's own state only becomes `BOOKED` at check-in.
+> **Note:** a room is also *shown* as `BOOKED` when a confirmed booking covers today's date, even before the guest has checked in. This is so the receptionist can see that the room is reserved. The room object's own state only becomes `BOOKED` at check-in. One method, `Hotel.getStatusOn(room, date)`, answers "what state is this room in on this date?", and both the Rooms screen and the Dashboard use it, so they always agree.
 
 ### Booking states
 
@@ -117,6 +123,8 @@ stateDiagram-v2
     CANCELLED --> [*]
     COMPLETED --> [*]
 ```
+
+The `Booking` class has no public status setter. Its state can only change through three methods, `checkIn()`, `checkOut()` and `cancel()`, and each one checks the current state first. This means the rules below cannot be bypassed by any other part of the program.
 
 - Only a `CONFIRMED` booking can be checked in or cancelled.
 - Only a `CHECKED_IN` booking can be checked out.
@@ -134,13 +142,16 @@ This is the second focus of the brief. All dates use classes from the `java.time
 | Dates must be typed as `YYYY-MM-DD` | `LocalDate.parse()`; a `DateTimeParseException` is caught and explained to the user |
 | Check-in cannot be in the past | `checkIn.isBefore(LocalDate.now())` |
 | Check-out must be after check-in | `checkOut.isAfter(checkIn)` |
+| A stay can be at most 30 nights | `ChronoUnit.DAYS.between(checkIn, checkOut) > MAX_STAY_NIGHTS` |
 | A room cannot be double-booked | Two stays overlap when `start1.isBefore(end2) && start2.isBefore(end1)` |
 | Number of nights | `ChronoUnit.DAYS.between(checkIn, checkOut)` |
 | Check-in only during the stay | Today must be on or after the check-in date and before the check-out date |
+| Early check-out | The actual check-out date is recorded and the nights stayed are charged |
+| No-shows | A confirmed booking is cancelled once today is on or after its check-out date |
 
 **Back-to-back bookings are allowed.** If one guest checks out on 10 December, another guest can check in on 10 December, because the check-out day is not counted as a night.
 
-The validation rules live in `DateValidator` (in the `util` package) and are used by `BookingManager`.
+The validation rules live in `DateValidator` (in the `util` package) and are used by `BookingManager`. `DateValidator.validateBookingDates()` throws an exception with a separate message for each broken rule, so the user is told exactly what to fix. It also accepts "today" as a parameter, so the rules can be tested for any date.
 
 ---
 
@@ -149,12 +160,12 @@ The validation rules live in `DateValidator` (in the `util` package) and are use
 | Concept | Where it appears |
 |---|---|
 | **Classes and objects** | `Room`, `Guest` and `Booking` model real things in the hotel |
-| **Encapsulation** | Fields are `private` and reached through methods; `Room.setStatus()` protects the room's state from invalid changes; `Hotel` hands out read-only lists, so records can only be added or removed through its own methods |
-| **Enums** | `RoomStatus` and `BookingStatus` limit a state to a fixed list of valid values |
+| **Encapsulation** | Fields are `private` and reached through methods; `Room.setStatus()` protects the room's state from invalid changes; `Booking` has no status setter at all, only `checkIn()`, `checkOut()` and `cancel()`; fields that never change are `final`; `Hotel` hands out read-only lists, so records can only be added or removed through its own methods |
+| **Enums** | `RoomStatus`, `BookingStatus` and `RoomType` limit a value to a fixed list of valid options |
 | **Composition** | A `Booking` *has a* `Room` and *has a* `Guest`; a `Hotel` *has* lists of rooms, guests and bookings |
 | **Abstraction / separation of concerns** | Data (`model`), rules (`service`, `util`) and screens (`gui`) are kept in separate packages |
 | **Inheritance** | Each screen extends Swing's `JPanel`; the main window extends `JFrame` |
-| **Constructors with validation** | `Room` and `Booking` refuse to be created with invalid data |
+| **Constructors with validation** | `Room`, `Guest` and `Booking` refuse to be created with invalid data, so the rules hold no matter which screen or test creates them |
 | **Exception handling** | Rules throw `IllegalArgumentException` with a clear message; the screens catch it and show it in a dialog |
 
 ---
@@ -171,12 +182,13 @@ Hotel-Room-Booking-and-Guest-Management-System/
         ├── model/                    The data
         │   ├── Room.java             A room and its state
         │   ├── RoomStatus.java       AVAILABLE, BOOKED, MAINTENANCE
+        │   ├── RoomType.java         SINGLE, DOUBLE, DELUXE, SUITE
         │   ├── Guest.java            A registered guest
-        │   ├── Booking.java          A stay: room + guest + dates + cost
+        │   ├── Booking.java          A stay: room + guest + dates + cost + state
         │   └── BookingStatus.java    CONFIRMED, CHECKED_IN, COMPLETED, CANCELLED
         │
         ├── service/                  The rules
-        │   ├── Hotel.java            Holds all rooms, guests and bookings
+        │   ├── Hotel.java            Holds all rooms, guests and bookings; room status rules
         │   └── BookingManager.java   Create, cancel, check in, check out
         │
         ├── util/
@@ -184,6 +196,7 @@ Hotel-Room-Booking-and-Guest-Management-System/
         │
         └── gui/                      The screens
             ├── MainFrame.java        Main window and sidebar navigation
+            ├── Theme.java            Shared colours, fonts and component styling
             ├── DashboardPanel.java   Statistics overview
             ├── RoomPanel.java        Room management screen
             ├── GuestPanel.java       Guest management screen
@@ -196,6 +209,10 @@ Hotel-Room-Booking-and-Guest-Management-System/
 2. When the user clicks a button, the screen reads the form and calls a method on `Hotel` or `BookingManager`.
 3. That method checks the rules. If a rule is broken it throws an exception with a message.
 4. The screen either refreshes its table or shows the message in a dialog.
+
+### Look and feel
+
+The interface is deliberately plain: a dark sidebar that highlights the current screen, white cards on a light grey background, one blue accent colour for the main action on each screen, and red text for delete buttons. All colours and fonts are defined once in `Theme`, so every screen stays consistent.
 
 ---
 
@@ -268,7 +285,7 @@ javac -encoding UTF-8 -d out $(find src -name "*.java")
 
 ### Automatic check
 
-`SelfCheck` runs the important rules without opening the window: cost calculation, overlapping dates, past dates, invalid rates, the check-in and check-out lifecycle, forbidden state changes, and deletion rules.
+`SelfCheck` runs the important rules without opening the window: cost calculation, overlapping dates, past dates, the maximum stay, invalid rates, invalid guest details, duplicate rooms, the check-in and check-out lifecycle, forbidden state changes for rooms and bookings, maintenance on a reserved room, early check-out charges, no-show cancellation, and deletion rules.
 
 ```
 java -cp out hotelmanagement.SelfCheck
@@ -298,16 +315,18 @@ Then follow the steps below in the window. Use today's date wherever the table s
 | 4 | Guests: register with email `abc` | "Please enter a valid email address." |
 | 5 | Bookings: book room 101 from *today* for 2 nights | Booking `B001` created, cost ₦30,000.00 |
 | 6 | Bookings: book room 101 again for overlapping dates | "This room is already booked for the selected dates." |
-| 7 | Bookings: use a check-in date in the past | Invalid dates error |
+| 7 | Bookings: use a check-in date in the past | "Check-in date cannot be in the past." |
 | 8 | Bookings: type a date as `04/12/2026` | "Invalid date format. Use YYYY-MM-DD." |
 | 9 | Select `B001`, click **Check Out** | "Only a checked-in booking can be checked out." |
 | 10 | Select `B001`, click **Check In** | Booking becomes `CHECKED_IN`; room 101 is `BOOKED` |
 | 11 | Rooms: select 101, click **Set Maintenance** | "Room 101 is occupied. Check the guest out first." |
 | 12 | Bookings: try to cancel `B001` | "This booking can no longer be cancelled." |
-| 13 | Select `B001`, click **Check Out** | Booking becomes `COMPLETED`; room 101 is `AVAILABLE` |
+| 13 | Select `B001`, click **Check Out** | Booking becomes `COMPLETED`, charged for 1 night (₦15,000.00) because the guest left early; room 101 is `AVAILABLE` |
 | 14 | Rooms: set room 102 to maintenance, then try to book it | "This room is currently under maintenance." |
 | 15 | Book a room, then try to delete that room | Error naming the active booking |
-| 16 | Cancel that booking, then delete the booking and the room | Both are removed |
+| 16 | With that booking still active, select the room and click **Set Maintenance** | Error naming the active booking |
+| 17 | Cancel that booking, then delete the booking and the room | Both are removed |
+| 18 | Bookings: book a room for more than 30 nights | "A booking cannot be longer than 30 nights." |
 
 Steps 9 to 13 are the clearest demonstration of state management: one room moves from Available to Booked and back, and every invalid move is refused.
 
@@ -328,7 +347,8 @@ The program keeps all data in memory using `ArrayList` collections inside the `H
 - Rooms and guests can be added and deleted, but not edited.
 - Dates are typed as text rather than picked from a calendar.
 - A room under maintenance cannot be booked even for a future date.
-- A room that is reserved but not yet checked into can still be put under maintenance; the guest then cannot check in until the room is marked available again.
+- A room with any active booking, even one far in the future, cannot be put under maintenance until that booking is cancelled or completed.
+- A guest who stays past their check-out date is not charged for the extra nights.
 - Money is stored as `double`, which is fine for whole Naira amounts but is not what a real payment system would use.
 - The same guest can be registered more than once.
 - There is no login, so anyone who opens the program can use every feature.

@@ -32,25 +32,23 @@ public class BookingPanel extends JPanel {
         this.hotel = hotel;
         this.bookingManager = new BookingManager(hotel);
 
-        setLayout(new BorderLayout(20, 20));
-        setBackground(new Color(245, 247, 250));
+        setLayout(new BorderLayout(0, 15));
+        setBackground(Theme.BACKGROUND);
+        setBorder(Theme.pagePadding());
 
         // Page title
         JLabel title = new JLabel("Booking Management");
-        title.setFont(new Font("Arial", Font.BOLD, 28));
-        title.setBorder(
-                BorderFactory.createEmptyBorder(20, 25, 10, 25)
-        );
+        Theme.title(title);
 
         // Booking form
         JPanel formPanel = new JPanel(new GridBagLayout());
-        formPanel.setBackground(Color.WHITE);
+        formPanel.setBackground(Theme.SURFACE);
         formPanel.setBorder(
-                BorderFactory.createTitledBorder("Create New Booking")
+                Theme.card("Create New Booking")
         );
 
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(10, 10, 10, 10);
+        gbc.insets = new Insets(6, 10, 6, 10);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
         roomBox = new JComboBox<>();
@@ -147,21 +145,15 @@ public class BookingPanel extends JPanel {
         };
 
         JTable bookingTable = new JTable(tableModel);
-        bookingTable.setRowHeight(28);
-        bookingTable.setFont(new Font("Arial", Font.PLAIN, 13));
-
-        bookingTable.getTableHeader().setFont(
-                new Font("Arial", Font.BOLD, 13)
-        );
-
         JScrollPane scrollPane = new JScrollPane(bookingTable);
-        scrollPane.setBorder(
-                BorderFactory.createTitledBorder("Booking Records")
-        );
+        Theme.table(bookingTable, scrollPane, "Booking Records");
+        Theme.statusColumn(bookingTable, 7);
 
         JButton cancelButton = new JButton("Cancel Selected Booking");
 
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel buttonPanel = new JPanel(
+                new FlowLayout(FlowLayout.RIGHT, 10, 0)
+        );
         buttonPanel.setOpaque(false);
         JButton checkInButton = new JButton("Check In");
         JButton checkOutButton = new JButton("Check Out");
@@ -172,6 +164,13 @@ public class BookingPanel extends JPanel {
 
         JButton deleteButton = new JButton("Delete Selected Booking");
         buttonPanel.add(deleteButton);
+
+        Theme.primary(bookButton);
+        Theme.secondary(clearButton);
+        Theme.secondary(checkInButton);
+        Theme.secondary(checkOutButton);
+        Theme.secondary(cancelButton);
+        Theme.danger(deleteButton);
 
         deleteButton.addActionListener(e -> {
 
@@ -246,6 +245,9 @@ public class BookingPanel extends JPanel {
 
     // Refresh room, guest and booking information
     public void refreshData() {
+
+        // Bookings whose stay has passed without a check-in are cancelled
+        hotel.cancelNoShows(LocalDate.now());
 
         roomBox.removeAllItems();
         guestBox.removeAllItems();

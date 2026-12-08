@@ -5,8 +5,10 @@ import hotelmanagement.model.BookingStatus;
 import hotelmanagement.model.Guest;
 import hotelmanagement.model.Room;
 import hotelmanagement.model.RoomStatus;
+import hotelmanagement.model.RoomType;
 import hotelmanagement.service.BookingManager;
 import hotelmanagement.service.Hotel;
+import hotelmanagement.util.DateValidator;
 
 import java.time.LocalDate;
 
@@ -19,7 +21,7 @@ public class SelfCheck {
         Hotel hotel = new Hotel();
         BookingManager manager = new BookingManager(hotel);
 
-        Room room = new Room("101", "Single", 15000);
+        Room room = new Room("101", RoomType.SINGLE, 15000);
         Guest guest = new Guest("G001", "Ada", "ada@example.com", "08012345678");
         hotel.addRoom(room);
         hotel.addGuest(guest);
@@ -45,14 +47,47 @@ public class SelfCheck {
         rejects(() -> manager.createBooking(
                 room, guest, today.plusDays(5), today.plusDays(5)
         ), "check-out not after check-in");
-        rejects(() -> new Room("102", "Single", Double.NaN), "NaN rate");
-        rejects(() -> new Room("102", "Single", Double.POSITIVE_INFINITY),
+        rejects(() -> new Room("102", RoomType.SINGLE, Double.NaN), "NaN rate");
+        rejects(() -> new Room("102", RoomType.SINGLE, Double.POSITIVE_INFINITY),
                 "infinite rate");
-        rejects(() -> new Room("102", "Single", 0), "zero rate");
-        rejects(() -> new Room("102", "Single", 2e9), "rate above the limit");
-        rejects(() -> new Room("<html>x", "Single", 100), "HTML room number");
+        rejects(() -> new Room("102", RoomType.SINGLE, 0), "zero rate");
+        rejects(() -> new Room("102", RoomType.SINGLE, 2e9), "rate above the limit");
+        rejects(() -> new Room("<html>x", RoomType.SINGLE, 100), "HTML room number");
         rejects(() -> new Guest("G9", "<html>x", "a@b.c", "08012345678"),
                 "HTML guest name");
+
+        rejects(() -> manager.createBooking(
+                room, guest, today.plusDays(40), today.plusDays(80)
+        ), "stay longer than the maximum");
+        rejects(() -> new Guest("G9", "Ada", "not-an-email", "08012345678"),
+                "invalid email");
+        rejects(() -> new Guest("G9", "Ada", "a@b.c", "12ab"),
+                "invalid phone");
+        rejects(() -> hotel.addRoom(new Room("101", RoomType.DOUBLE, 100)),
+                "duplicate room number");
+        rejects(() -> hotel.addGuest(
+                new Guest("G001", "Bola", "b@b.c", "08012345678")
+        ), "duplicate guest ID");
+
+        // Each date problem has its own message
+        check(messageOf(() -> DateValidator.validateBookingDates(
+                today.minusDays(1), today.plusDays(1), today
+        )).contains("past"), "past check-in message");
+        check(messageOf(() -> DateValidator.validateBookingDates(
+                today, today, today
+        )).contains("after"), "check-out order message");
+
+        // A reserved room shows as BOOKED and cannot go under maintenance
+        check(hotel.getStatusOn(room, today) == RoomStatus.BOOKED,
+                "reserved room shows BOOKED");
+        check(hotel.getStatusOn(room, today.plusDays(2))
+                == RoomStatus.AVAILABLE, "room shows AVAILABLE after stay");
+        rejects(() -> hotel.setRoomStatus(room, RoomStatus.MAINTENANCE),
+                "maintenance on a reserved room");
+        rejects(() -> hotel.setRoomStatus(room, RoomStatus.AVAILABLE),
+                "marking a reserved room available");
+        rejects(() -> hotel.setRoomStatus(room, RoomStatus.BOOKED),
+                "marking a room BOOKED by hand");
 
         // Back-to-back booking is allowed; cancelling frees the room
         manager.createBooking(
@@ -61,9 +96,10 @@ public class SelfCheck {
         manager.cancelBooking(booking);
         check(!hotel.isBookedOn(room, today), "cancelled booking frees room");
         rejects(() -> manager.cancelBooking(booking), "cancelling twice");
+        rejects(booking::checkIn, "checking in a cancelled booking");
 
         // Check-in / check-out state lifecycle
-        Room suite = new Room("301", "Suite", 75000);
+        Room suite = new Room("301", RoomType.SUITE, 75000);
         hotel.addRoom(suite);
 
         Booking future = manager.createBooking(
@@ -92,6 +128,10 @@ public class SelfCheck {
         check(stay.getStatus() == BookingStatus.COMPLETED, "booking completed");
         check(suite.getStatus() == RoomStatus.AVAILABLE, "room is AVAILABLE");
         check(!hotel.isBookedOn(suite, today), "early check-out frees room");
+        check(stay.getNumberOfNights() == 1 && stay.getTotalCost() == 75000,
+                "early check-out charges nights stayed");
+        rejects(stay::cancel, "cancelling a completed booking");
+        rejects(stay::checkIn, "re-opening a completed booking");
         rejects(() -> manager.checkOut(stay), "checking out twice");
 
         // Deleting: blocked while a booking is active, allowed afterwards
@@ -109,6 +149,28 @@ public class SelfCheck {
         check(!hotel.getRooms().contains(suite), "room deleted");
         check(!hotel.getBookings().contains(active), "booking deleted");
 
+        // Maintenance through the hotel, once nothing is booked
+        Room spare = new Room("401", RoomType.DOUBLE, 25000);
+        hotel.addRoom(spare);
+        hotel.setRoomStatus(spare, RoomStatus.MAINTENANCE);
+        check(hotel.getStatusOn(spare, today) == RoomStatus.MAINTENANCE,
+                "room shows MAINTENANCE");
+        rejects(() -> manager.createBooking(
+                spare, guest, today, today.plusDays(1)
+        ), "booking a room under maintenance");
+        hotel.setRoomStatus(spare, RoomStatus.AVAILABLE);
+
+        // A no-show stops holding its room once the stay has passed
+        Booking noShow = manager.createBooking(
+                spare, guest, today, today.plusDays(1)
+        );
+        check(hotel.cancelNoShows(today) == 0, "current booking is kept");
+        check(hotel.cancelNoShows(today.plusDays(1)) == 1,
+                "no-show is cancelled");
+        check(noShow.getStatus() == BookingStatus.CANCELLED,
+                "no-show booking is CANCELLED");
+        hotel.removeRoom(spare);
+
         // IDs are not reused after a deletion
         String lastId = active.getBookingId();
         Booking next = manager.createBooking(
@@ -123,6 +185,15 @@ public class SelfCheck {
         if (!condition) {
             throw new AssertionError("FAILED: " + what);
         }
+    }
+
+    private static String messageOf(Runnable action) {
+        try {
+            action.run();
+        } catch (IllegalArgumentException ex) {
+            return ex.getMessage();
+        }
+        throw new AssertionError("FAILED: expected a rejection");
     }
 
     private static void rejects(Runnable action, String what) {
