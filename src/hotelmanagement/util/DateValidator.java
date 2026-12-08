@@ -2,30 +2,53 @@
 package hotelmanagement.util;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 
 public class DateValidator {
 
-    // Checks whether the booking dates are valid
-    public static boolean areDatesValid(
+    // Longest stay a single booking may cover
+    public static final int MAX_STAY_NIGHTS = 30;
+
+    // Checks booking dates against today's date
+    public static void validateBookingDates(
             LocalDate checkIn,
             LocalDate checkOut
     ) {
+        validateBookingDates(checkIn, checkOut, LocalDate.now());
+    }
+
+    // Throws an IllegalArgumentException naming the exact problem.
+    // "today" is a parameter so the rules can be checked for any date
+    public static void validateBookingDates(
+            LocalDate checkIn,
+            LocalDate checkOut,
+            LocalDate today
+    ) {
 
         if (checkIn == null || checkOut == null) {
-            return false;
+            throw new IllegalArgumentException(
+                    "Please enter both a check-in and a check-out date."
+            );
         }
 
-        // Check-in cannot be in the past
-        if (checkIn.isBefore(LocalDate.now())) {
-            return false;
+        if (checkIn.isBefore(today)) {
+            throw new IllegalArgumentException(
+                    "Check-in date cannot be in the past."
+            );
         }
 
-        // Check-out must be after check-in
         if (!checkOut.isAfter(checkIn)) {
-            return false;
+            throw new IllegalArgumentException(
+                    "Check-out date must be after the check-in date."
+            );
         }
 
-        return true;
+        if (ChronoUnit.DAYS.between(checkIn, checkOut) > MAX_STAY_NIGHTS) {
+            throw new IllegalArgumentException(
+                    "A booking cannot be longer than " +
+                            MAX_STAY_NIGHTS + " nights."
+            );
+        }
     }
 
     // Checks whether two booking periods overlap
@@ -39,4 +62,3 @@ public class DateValidator {
         return start1.isBefore(end2) && start2.isBefore(end1);
     }
 }
-

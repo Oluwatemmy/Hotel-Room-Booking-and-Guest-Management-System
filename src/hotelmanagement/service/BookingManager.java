@@ -44,13 +44,8 @@ public class BookingManager {
             );
         }
 
-        // Validate booking dates
-        if (!DateValidator.areDatesValid(checkIn, checkOut)) {
-            throw new IllegalArgumentException(
-                    "Invalid dates. Check-in must not be in the past, " +
-                            "and check-out must be after check-in."
-            );
-        }
+        // Validate booking dates (throws with the exact problem)
+        DateValidator.validateBookingDates(checkIn, checkOut);
 
         // Check whether the room is under maintenance
         if (room.getStatus() == RoomStatus.MAINTENANCE) {
@@ -63,8 +58,7 @@ public class BookingManager {
         for (Booking existingBooking : hotel.getBookings()) {
 
             if (existingBooking.getRoom().equals(room)
-                    && existingBooking.getStatus() != BookingStatus.CANCELLED
-                    && existingBooking.getStatus() != BookingStatus.COMPLETED) {
+                    && existingBooking.isActive()) {
 
                 boolean overlaps = DateValidator.doDatesOverlap(
                         checkIn,
@@ -81,25 +75,16 @@ public class BookingManager {
             }
         }
 
-        // Calculate booking cost
-        long nights = java.time.temporal.ChronoUnit.DAYS.between(
-                checkIn,
-                checkOut
-        );
-
-        double totalCost = nights * room.getNightlyRate();
-
         // Generate booking ID
         String bookingId = hotel.nextBookingId();
 
-        // Create and store booking
+        // Create and store booking (it works out its own cost)
         Booking booking = new Booking(
                 bookingId,
                 room,
                 guest,
                 checkIn,
-                checkOut,
-                totalCost
+                checkOut
         );
 
         hotel.addBooking(booking);
@@ -116,20 +101,8 @@ public class BookingManager {
             );
         }
 
-        if (booking.getStatus() == BookingStatus.CANCELLED) {
-            throw new IllegalArgumentException(
-                    "This booking has already been cancelled."
-            );
-        }
-
-        if (booking.getStatus() == BookingStatus.CHECKED_IN
-                || booking.getStatus() == BookingStatus.COMPLETED) {
-            throw new IllegalArgumentException(
-                    "This booking can no longer be cancelled."
-            );
-        }
-
-        booking.setStatus(BookingStatus.CANCELLED);
+        // The booking itself rejects an invalid cancellation
+        booking.cancel();
     }
 
     // Check a guest in: booking CONFIRMED -> CHECKED_IN, room -> BOOKED
@@ -165,7 +138,7 @@ public class BookingManager {
 
         // Throws if the room is under maintenance
         room.setStatus(RoomStatus.BOOKED);
-        booking.setStatus(BookingStatus.CHECKED_IN);
+        booking.checkIn();
     }
 
     // Check a guest out: booking CHECKED_IN -> COMPLETED, room -> AVAILABLE
@@ -181,8 +154,9 @@ public class BookingManager {
             );
         }
 
+        // Leaving early is charged for the nights actually stayed
+        booking.checkOut(LocalDate.now());
         booking.getRoom().setStatus(RoomStatus.AVAILABLE);
-        booking.setStatus(BookingStatus.COMPLETED);
     }
 
     // Retrieve all bookings

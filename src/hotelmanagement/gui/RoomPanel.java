@@ -3,6 +3,7 @@ package hotelmanagement.gui;
 
 import hotelmanagement.model.Room;
 import hotelmanagement.model.RoomStatus;
+import hotelmanagement.model.RoomType;
 import hotelmanagement.service.Hotel;
 
 import javax.swing.*;
@@ -13,7 +14,7 @@ import java.time.LocalDate;
 public class RoomPanel extends JPanel {
 
     private JTextField roomNumberField;
-    private JComboBox<String> roomTypeBox;
+    private JComboBox<RoomType> roomTypeBox;
     private JTextField rateField;
 
     private DefaultTableModel tableModel;
@@ -25,32 +26,28 @@ public class RoomPanel extends JPanel {
 
         this.hotel = hotel;
 
-        setLayout(new BorderLayout(20, 20));
-        setBackground(new Color(245, 247, 250));
+        setLayout(new BorderLayout(0, 15));
+        setBackground(Theme.BACKGROUND);
+        setBorder(Theme.pagePadding());
 
         // Page title
         JLabel title = new JLabel("Room Management");
-        title.setFont(new Font("Arial", Font.BOLD, 28));
-        title.setBorder(
-                BorderFactory.createEmptyBorder(20, 25, 10, 25)
-        );
+        Theme.title(title);
 
         // Room form
         JPanel formPanel = new JPanel(new GridBagLayout());
-        formPanel.setBackground(Color.WHITE);
+        formPanel.setBackground(Theme.SURFACE);
         formPanel.setBorder(
-                BorderFactory.createTitledBorder("Add New Room")
+                Theme.card("Add New Room")
         );
 
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(10, 10, 10, 10);
+        gbc.insets = new Insets(6, 10, 6, 10);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
         roomNumberField = new JTextField(12);
 
-        roomTypeBox = new JComboBox<>(
-                new String[]{"Single", "Double", "Deluxe", "Suite"}
-        );
+        roomTypeBox = new JComboBox<>(RoomType.values());
 
         rateField = new JTextField(12);
 
@@ -84,29 +81,18 @@ public class RoomPanel extends JPanel {
         };
 
         roomTable = new JTable(tableModel);
-        roomTable.setSelectionMode(
-                ListSelectionModel.SINGLE_SELECTION
-        );
-        roomTable.setRowHeight(28);
-        roomTable.setFont(new Font("Arial", Font.PLAIN, 14));
-
-        roomTable.getTableHeader().setFont(
-                new Font("Arial", Font.BOLD, 14)
-        );
-
         JScrollPane scrollPane = new JScrollPane(roomTable);
-        scrollPane.setBorder(
-                BorderFactory.createTitledBorder("Registered Rooms")
-        );
+        Theme.table(roomTable, scrollPane, "Registered Rooms");
+        Theme.statusColumn(roomTable, 3);
 
         // Room status buttons
         JButton maintenanceButton = new JButton("Set Maintenance");
         JButton availableButton = new JButton("Mark Available");
 
         JPanel statusPanel = new JPanel(
-                new FlowLayout(FlowLayout.CENTER, 15, 10)
+                new FlowLayout(FlowLayout.RIGHT, 10, 0)
         );
-        statusPanel.setBackground(new Color(245, 247, 250));
+        statusPanel.setOpaque(false);
 
         statusPanel.add(maintenanceButton);
         statusPanel.add(availableButton);
@@ -114,6 +100,12 @@ public class RoomPanel extends JPanel {
         JButton deleteButton = new JButton("Delete Room");
         statusPanel.add(deleteButton);
         deleteButton.addActionListener(e -> deleteSelectedRoom());
+
+        Theme.primary(addButton);
+        Theme.secondary(clearButton);
+        Theme.secondary(maintenanceButton);
+        Theme.secondary(availableButton);
+        Theme.danger(deleteButton);
 
         // Button actions
         addButton.addActionListener(e -> addRoom());
@@ -160,7 +152,7 @@ public class RoomPanel extends JPanel {
     private void addRoom() {
 
         String roomNumber = roomNumberField.getText().trim();
-        String roomType = (String) roomTypeBox.getSelectedItem();
+        RoomType roomType = (RoomType) roomTypeBox.getSelectedItem();
         String rateText = rateField.getText().trim();
 
         if (roomNumber.isEmpty() || rateText.isEmpty()) {
@@ -179,27 +171,7 @@ public class RoomPanel extends JPanel {
 
             double rate = Double.parseDouble(rateText);
 
-            if (rate <= 0) {
-                throw new IllegalArgumentException(
-                        "Nightly rate must be greater than zero."
-                );
-            }
-
-            // Check for duplicate room numbers
-            for (Room room : hotel.getRooms()) {
-
-                if (room.getRoomNumber().equalsIgnoreCase(roomNumber)) {
-
-                    JOptionPane.showMessageDialog(
-                            this,
-                            "This room number already exists."
-                    );
-
-                    return;
-                }
-            }
-
-            // Create and store room
+            // Room validates its own fields; Hotel rejects duplicates
             Room room = new Room(roomNumber, roomType, rate);
 
             hotel.addRoom(room);
@@ -244,50 +216,26 @@ public class RoomPanel extends JPanel {
             return;
         }
 
-        int modelRow = roomTable.convertRowIndexToModel(selectedRow);
+        Room room = hotel.getRooms().get(
+                roomTable.convertRowIndexToModel(selectedRow)
+        );
 
-        String roomNumber = tableModel.getValueAt(
-                modelRow, 0
-        ).toString();
+        try {
 
-        for (Room room : hotel.getRooms()) {
+            // Hotel checks the change against the room's bookings
+            hotel.setRoomStatus(room, newStatus);
 
-            if (room.getRoomNumber().equals(roomNumber)) {
+            refreshRoomTable();
 
-                // An occupied room is only released by checking out
-                if (room.getStatus() == RoomStatus.BOOKED) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Room " + room.getRoomNumber() +
+                            " status changed to " + newStatus + "."
+            );
 
-                    JOptionPane.showMessageDialog(
-                            this,
-                            "Room " + roomNumber + " is occupied. " +
-                                    "Check the guest out first."
-                    );
+        } catch (IllegalArgumentException ex) {
 
-                    return;
-                }
-
-                if (room.getStatus() == newStatus) {
-
-                    JOptionPane.showMessageDialog(
-                            this,
-                            "This room already has that status."
-                    );
-
-                    return;
-                }
-
-                room.setStatus(newStatus);
-
-                refreshRoomTable();
-
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Room " + roomNumber +
-                                " status changed to " + newStatus + "."
-                );
-
-                return;
-            }
+            JOptionPane.showMessageDialog(this, ex.getMessage());
         }
     }
 
@@ -340,23 +288,21 @@ public class RoomPanel extends JPanel {
     // Refreshes the room table
     public void refreshRoomTable() {
 
+        LocalDate today = LocalDate.now();
+
+        // Bookings whose stay has passed without a check-in are cancelled
+        hotel.cancelNoShows(today);
+
         tableModel.setRowCount(0);
 
         for (Room room : hotel.getRooms()) {
 
             // A room with a booking covering today is shown as BOOKED
-            RoomStatus status = room.getStatus();
-
-            if (status == RoomStatus.AVAILABLE
-                    && hotel.isBookedOn(room, LocalDate.now())) {
-                status = RoomStatus.BOOKED;
-            }
-
             tableModel.addRow(new Object[]{
                     room.getRoomNumber(),
                     room.getRoomType(),
                     String.format("%,.2f", room.getNightlyRate()),
-                    status
+                    hotel.getStatusOn(room, today)
             });
         }
     }

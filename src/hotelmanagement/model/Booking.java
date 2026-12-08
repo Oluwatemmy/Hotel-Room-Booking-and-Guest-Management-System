@@ -5,13 +5,19 @@ import java.time.temporal.ChronoUnit;
 
 public class Booking {
 
-    private String bookingId;
-    private Room room;
-    private Guest guest;
-    private LocalDate checkInDate;
-    private LocalDate checkOutDate;
-    private double totalCost;
+    private final String bookingId;
+    private final Room room;
+    private final Guest guest;
+    private final LocalDate checkInDate;
+    private final LocalDate checkOutDate;
+
+    // Rate agreed when the booking was made
+    private final double nightlyRate;
+
     private BookingStatus status;
+
+    // Set when the guest checks out; null until then
+    private LocalDate actualCheckOutDate;
 
     // Constructor
     public Booking(
@@ -19,9 +25,18 @@ public class Booking {
             Room room,
             Guest guest,
             LocalDate checkInDate,
-            LocalDate checkOutDate,
-            double totalCost
+            LocalDate checkOutDate
     ) {
+
+        if (bookingId == null || bookingId.isBlank()) {
+            throw new IllegalArgumentException("Booking ID cannot be empty.");
+        }
+
+        if (room == null || guest == null) {
+            throw new IllegalArgumentException(
+                    "A booking needs a room and a guest."
+            );
+        }
 
         if (checkInDate == null || checkOutDate == null) {
             throw new IllegalArgumentException("Booking dates cannot be empty.");
@@ -33,18 +48,12 @@ public class Booking {
             );
         }
 
-        if (totalCost <= 0) {
-            throw new IllegalArgumentException(
-                    "Total cost must be greater than zero."
-            );
-        }
-
         this.bookingId = bookingId;
         this.room = room;
         this.guest = guest;
         this.checkInDate = checkInDate;
         this.checkOutDate = checkOutDate;
-        this.totalCost = totalCost;
+        this.nightlyRate = room.getNightlyRate();
         this.status = BookingStatus.CONFIRMED;
     }
 
@@ -69,22 +78,83 @@ public class Booking {
         return checkOutDate;
     }
 
-    public double getTotalCost() {
-        return totalCost;
-    }
-
     public BookingStatus getStatus() {
         return status;
     }
 
-    // Update booking status
-    public void setStatus(BookingStatus status) {
-        this.status = status;
+    // Confirmed and checked-in bookings still hold their room
+    public boolean isActive() {
+        return status == BookingStatus.CONFIRMED
+                || status == BookingStatus.CHECKED_IN;
     }
 
-    // Calculate number of nights
+    // State changes. The status can only move along these paths:
+    // CONFIRMED -> CHECKED_IN -> COMPLETED, or CONFIRMED -> CANCELLED
+
+    public void checkIn() {
+
+        if (status != BookingStatus.CONFIRMED) {
+            throw new IllegalArgumentException(
+                    "Only a confirmed booking can be checked in."
+            );
+        }
+
+        status = BookingStatus.CHECKED_IN;
+    }
+
+    public void checkOut(LocalDate date) {
+
+        if (status != BookingStatus.CHECKED_IN) {
+            throw new IllegalArgumentException(
+                    "Only a checked-in booking can be checked out."
+            );
+        }
+
+        if (date == null) {
+            throw new IllegalArgumentException(
+                    "Check-out date cannot be empty."
+            );
+        }
+
+        actualCheckOutDate = date;
+        status = BookingStatus.COMPLETED;
+    }
+
+    public void cancel() {
+
+        if (status == BookingStatus.CANCELLED) {
+            throw new IllegalArgumentException(
+                    "This booking has already been cancelled."
+            );
+        }
+
+        if (status != BookingStatus.CONFIRMED) {
+            throw new IllegalArgumentException(
+                    "This booking can no longer be cancelled."
+            );
+        }
+
+        status = BookingStatus.CANCELLED;
+    }
+
+    // Nights charged. A guest who leaves early pays only for the nights
+    // stayed (at least one); otherwise the booked nights are charged
     public long getNumberOfNights() {
-        return ChronoUnit.DAYS.between(checkInDate, checkOutDate);
+
+        LocalDate end = checkOutDate;
+
+        if (actualCheckOutDate != null
+                && actualCheckOutDate.isBefore(checkOutDate)) {
+
+            end = actualCheckOutDate.isAfter(checkInDate)
+                    ? actualCheckOutDate
+                    : checkInDate.plusDays(1);
+        }
+
+        return ChronoUnit.DAYS.between(checkInDate, end);
+    }
+
+    public double getTotalCost() {
+        return getNumberOfNights() * nightlyRate;
     }
 }
-
